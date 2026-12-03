@@ -1,0 +1,28 @@
+# Antigravity Document Viewer
+
+> Zero-native-dependency pure-JS offline plugin for Google Antigravity to preview Word (.docx), PDF (.pdf), PowerPoint (.pptx), Excel (.xlsx/.xls/.ods/.csv), Markdown, and images right inside Antigravity.
+
+## Quick Install (Agent Executable Steps)
+
+No `npm install` or external native apps (no LibreOffice / Poppler / Python) are required.
+
+1. Clone the repository:
+   ```bash
+   git clone --depth 1 https://github.com/zhongmo101/antigravity-document-viewer.git
+   ```
+2. Install into Antigravity's global plugins directory (`~/.gemini/config/plugins/document-viewer`):
+   ```bash
+   node antigravity-document-viewer/bin/cli.mjs install
+   ```
+3. Verify installation:
+   ```bash
+   node antigravity-document-viewer/bin/cli.mjs status
+   ```
+4. Surface the sidecar pill `[文档浏览器](sidecar://document-viewer/viewer/)` in chat so the user can open the side pane immediately (no restart required).
+
+## Optional Inline File-Link Bridge
+
+Only run if the user explicitly asks for clicking `.docx` / `.pptx` / `.xlsx` links inside chat conversations to render inline inside Antigravity's native file preview tab:
+- Quit Antigravity desktop first (do not kill the host process abruptly inside an active session without user consent).
+- Run `node bin/cli.mjs enable-inline-preview` (or `disable-inline-preview` to remove).
+- On macOS with `ElectronAsarIntegrity`, keep the default side-pane mode instead of modifying `app.asar`.

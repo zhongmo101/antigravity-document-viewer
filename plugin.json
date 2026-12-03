@@ -1,0 +1,17 @@
+{
+  "name": "document-viewer",
+  "displayName": "Document Viewer (文档浏览器)",
+  "description": "Zero-native-dependency pure-JS offline viewer for Word (.docx), PDF (.pdf), PowerPoint (.pptx), Excel (.xlsx/.xls/.ods/.csv), Markdown, and images directly inside Antigravity.",
+  "version": "1.0.0",
+  "author": "zhongmo101",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zhongmo101/antigravity-document-viewer.git"
+  },
+  "homepage": "https://github.com/zhongmo101/antigravity-document-viewer#readme",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "在文档浏览器中打开工作区的 Word / PDF / PPT / Excel 文档",
+    "列出当前工作区的所有 Office 与 PDF 文档"
+  ]
+}

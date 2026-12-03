@@ -1,0 +1,46 @@
+{
+  "name": "antigravity-document-viewer",
+  "version": "1.0.0",
+  "description": "Zero-native-dependency, pure-JS offline Document Viewer plugin for Google Antigravity — preview Word (.docx), PDF (.pdf), PowerPoint (.pptx), Excel (.xlsx/.xls/.csv), Markdown, and images right inside Antigravity.",
+  "type": "module",
+  "license": "MIT",
+  "author": "zhongmo101",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zhongmo101/antigravity-document-viewer.git"
+  },
+  "homepage": "https://github.com/zhongmo101/antigravity-document-viewer#readme",
+  "bugs": {
+    "url": "https://github.com/zhongmo101/antigravity-document-viewer/issues"
+  },
+  "keywords": [
+    "antigravity",
+    "antigravity-plugin",
+    "document-viewer",
+    "office-preview",
+    "docx",
+    "pdf",
+    "pptx",
+    "xlsx",
+    "sidecar"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "bin": {
+    "antigravity-document-viewer": "./bin/cli.mjs"
+  },
+  "scripts": {
+    "build:vendor": "node scripts/build-vendor.mjs",
+    "test": "node --test tests/viewer.test.mjs",
+    "install:local": "node bin/cli.mjs install"
+  },
+  "devDependencies": {
+    "docx-preview": "^0.4.1",
+    "jszip": "^3.10.2",
+    "marked": "^18.4.0",
+    "pdfjs-dist": "^5.4.149",
+    "pptx-preview": "^1.0.7",
+    "xlsx": "^0.18.5"
+  }
+}
