@@ -518,12 +518,15 @@ async function startServer() {
         new ResponseCtor(fs.readFileSync(vr.fullPath), {
           status: 200,
           contentType: vr.contentType,
-          headers: { "Cache-Control": "public, max-age=86400" },
+          headers: {
+            "Cache-Control": "public, max-age=86400",
+            "Access-Control-Allow-Origin": "*",
+          },
         })
       );
     }
 
-    app.api("/api/health", () => ({ ok: true, mode: "sidecar", engine: "pure-js", version: "1.0.0", platform: process.platform }), "GET");
+    app.api("/api/health", () => ({ ok: true, mode: "sidecar", engine: "pure-js", version: "1.0.1", platform: process.platform }), "GET");
     app.api("/api/roots", (data) => ({ ok: true, roots: getQuickRoots(data.workspaces || ""), recent: loadRecent() }), "GET");
     app.api("/api/list", (data) => ({
       ok: true,
@@ -561,7 +564,7 @@ async function startServer() {
   const port = parseInt(process.env.PORT || "47891", 10);
   const vendorMap = new Map(vendorRoutes.map((vr) => [vr.urlPath, vr]));
   const apiRoutes = new Map([
-    ["GET /api/health", () => ({ ok: true, mode: "standalone", engine: "pure-js", version: "1.0.0", platform: process.platform })],
+    ["GET /api/health", () => ({ ok: true, mode: "standalone", engine: "pure-js", version: "1.0.1", platform: process.platform })],
     ["GET /api/roots", (data) => ({ ok: true, roots: getQuickRoots(data.workspaces || ""), recent: loadRecent() })],
     ["GET /api/list", (data) => ({
       ok: true,
@@ -592,7 +595,11 @@ async function startServer() {
     }
     if (req.method === "GET" && vendorMap.has(url.pathname)) {
       const vr = vendorMap.get(url.pathname);
-      res.writeHead(200, { "Content-Type": vr.contentType, "Cache-Control": "public, max-age=86400" });
+      res.writeHead(200, {
+        "Content-Type": vr.contentType,
+        "Cache-Control": "public, max-age=86400",
+        "Access-Control-Allow-Origin": "*",
+      });
       res.end(fs.readFileSync(vr.fullPath));
       return;
     }

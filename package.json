@@ -1,6 +1,6 @@
 {
   "name": "antigravity-document-viewer",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Zero-native-dependency, pure-JS offline Document Viewer plugin for Google Antigravity — preview Word (.docx), PDF (.pdf), PowerPoint (.pptx), Excel (.xlsx/.xls/.csv), Markdown, and images right inside Antigravity.",
   "type": "module",
   "license": "MIT",

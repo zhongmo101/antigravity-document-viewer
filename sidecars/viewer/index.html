@@ -776,9 +776,23 @@
     let _pdfjsPromise = null;
     async function getPdfJs() {
       if (!_pdfjsPromise) {
-        _pdfjsPromise = import("/vendor/pdf.min.mjs").then((lib) => {
-          lib.GlobalWorkerOptions.workerSrc = "/vendor/pdf.worker.min.mjs";
+        _pdfjsPromise = (async () => {
+          const [modRes, workerRes] = await Promise.all([
+            fetch("/vendor/pdf.min.mjs"),
+            fetch("/vendor/pdf.worker.min.mjs"),
+          ]);
+          if (!modRes.ok || !workerRes.ok) {
+            throw new Error(`加载 PDF.js 引擎失败 (${modRes.status}/${workerRes.status})`);
+          }
+          const [modCode, workerCode] = await Promise.all([modRes.text(), workerRes.text()]);
+          const modUrl = URL.createObjectURL(new Blob([modCode], { type: "text/javascript" }));
+          const workerUrl = URL.createObjectURL(new Blob([workerCode], { type: "text/javascript" }));
+          const lib = await import(modUrl);
+          lib.GlobalWorkerOptions.workerSrc = workerUrl;
           return lib;
+        })().catch((err) => {
+          _pdfjsPromise = null;
+          throw err;
         });
       }
       return _pdfjsPromise;
@@ -1053,21 +1067,31 @@
 
     /* ===================== PDF (PDF.js Pure JS) ===================== */
     async function renderPdfDocument(buffer) {
-      const pdfjsLib = await getPdfJs();
-      const loadingTask = pdfjsLib.getDocument({
-        data: new Uint8Array(buffer),
-        cMapUrl: "/vendor/cmaps/",
-        cMapPacked: true,
-        standardFontDataUrl: "/vendor/standard_fonts/",
-      });
-      state.pdfDoc = await loadingTask.promise;
-      state.pdfPage = 1;
-      state.pdfZoom = 1.0;
-      state.pdfFitWidth = true;
-      state.pdfMode = "scroll";
-      state.pdfThumbs = false;
-      $("pdf-controls").style.display = "flex";
-      await drawPdfStage();
+      try {
+        const pdfjsLib = await getPdfJs();
+        const loadingTask = pdfjsLib.getDocument({
+          data: new Uint8Array(buffer),
+          cMapUrl: "/vendor/cmaps/",
+          cMapPacked: true,
+          standardFontDataUrl: "/vendor/standard_fonts/",
+        });
+        state.pdfDoc = await loadingTask.promise;
+        state.pdfPage = 1;
+        state.pdfZoom = 1.0;
+        state.pdfFitWidth = true;
+        state.pdfMode = "scroll";
+        state.pdfThumbs = false;
+        $("pdf-controls").style.display = "flex";
+        await drawPdfStage();
+      } catch (err) {
+        console.warn("[DocumentViewer] PDF.js render failed, falling back to native PDF embed:", err);
+        state.pdfDoc = null;
+        state.pdfMode = "native";
+        const scroll = $("viewer-scroll");
+        scroll.style.padding = "0";
+        scroll.innerHTML = `<iframe class="native-pdf-frame" src="${fileRawUrl(state.doc.path)}"></iframe>`;
+        showToast("已切换至内置原生 PDF 引擎显示");
+      }
     }
 
     function updatePdfToolbar() {

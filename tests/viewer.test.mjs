@@ -73,6 +73,7 @@ test("Pure-JS viewer server serves vendor bundles, lists, resolves, streams file
       const r = await fetch(`${baseUrl}${v}`);
       assert.equal(r.status, 200, `Expected 200 for ${v}`);
       assert.match(r.headers.get("content-type") || "", /javascript/);
+      assert.equal(r.headers.get("access-control-allow-origin"), "*");
       const len = (await r.arrayBuffer()).byteLength;
       assert.ok(len > 10000, `Expected non-empty bundle for ${v}`);
     }
