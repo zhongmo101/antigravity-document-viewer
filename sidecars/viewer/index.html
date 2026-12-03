@@ -773,8 +773,16 @@
   <div class="toast" id="toast"></div>
 
   <script type="module">
-    import * as pdfjsLib from "/vendor/pdf.min.mjs";
-    pdfjsLib.GlobalWorkerOptions.workerSrc = "/vendor/pdf.worker.min.mjs";
+    let _pdfjsPromise = null;
+    async function getPdfJs() {
+      if (!_pdfjsPromise) {
+        _pdfjsPromise = import("/vendor/pdf.min.mjs").then((lib) => {
+          lib.GlobalWorkerOptions.workerSrc = "/vendor/pdf.worker.min.mjs";
+          return lib;
+        });
+      }
+      return _pdfjsPromise;
+    }
 
     const apiFetch = (url, opts) => {
       if (window.sidecar && typeof window.sidecar.fetch === "function") {
@@ -1045,6 +1053,7 @@
 
     /* ===================== PDF (PDF.js Pure JS) ===================== */
     async function renderPdfDocument(buffer) {
+      const pdfjsLib = await getPdfJs();
       const loadingTask = pdfjsLib.getDocument({
         data: new Uint8Array(buffer),
         cMapUrl: "/vendor/cmaps/",
@@ -1823,16 +1832,19 @@
         }
       }
 
-      if (window.sidecar?.getWorkspaceUris) {
+      if (window.sidecar?.onWorkspaceChange) {
+        window.sidecar.onWorkspaceChange((uris) => {
+          state.workspaceUris = uris || [];
+          loadRoots().catch(() => {});
+        });
+      }
+      if (!isEmbedMode && window.sidecar?.getWorkspaceUris) {
         try {
-          state.workspaceUris = await window.sidecar.getWorkspaceUris();
+          state.workspaceUris = await Promise.race([
+            window.sidecar.getWorkspaceUris(),
+            new Promise((resolve) => setTimeout(() => resolve([]), 400)),
+          ]);
         } catch {}
-        if (window.sidecar.onWorkspaceChange) {
-          window.sidecar.onWorkspaceChange((uris) => {
-            state.workspaceUris = uris || [];
-            loadRoots().catch(() => {});
-          });
-        }
       }
 
       const paramFile = urlParams.get("file") || "";
