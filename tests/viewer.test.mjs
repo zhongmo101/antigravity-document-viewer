@@ -87,7 +87,7 @@ test("Pure-JS viewer server serves vendor bundles, lists, resolves, streams file
     const names = list.files.map((f) => f.name).sort();
     assert.deepEqual(names, ["metrics.csv", "notes.pdf", "readme.md", "测试报告(2026).docx"]);
 
-    // 5. Path resolver handles URL-encoded Chinese filenames & workspace hints
+    // 5. Path resolver handles URL-encoded Chinese filenames, dirty UI prefixes & workspace hints
     const encodedName = encodeURIComponent("测试报告(2026).docx");
     const resolved = await (
       await fetch(
@@ -96,6 +96,14 @@ test("Pure-JS viewer server serves vendor bundles, lists, resolves, streams file
     ).json();
     assert.equal(resolved.ok, true);
     assert.equal(resolved.path, sampleDocx);
+
+    const dirtyResolved = await (
+      await fetch(
+        `${baseUrl}/api/resolve?name=${encodeURIComponent("此文件类型不支持预览。下载 测试报告(2026).docx")}&workspaces=${encodeURIComponent(docsDir)}`
+      )
+    ).json();
+    assert.equal(dirtyResolved.ok, true);
+    assert.equal(dirtyResolved.path, sampleDocx);
 
     // 6. Stat + binary file streaming with accurate MIME
     const st = await (await fetch(`${baseUrl}/api/stat?path=${encodeURIComponent(sampleDocx)}`)).json();

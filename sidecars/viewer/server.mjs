@@ -292,10 +292,20 @@ function findFileByNameInRoots(targetName, searchRoots, maxDepth = 4) {
   return matches[0]?.path || null;
 }
 
+export function sanitizeFileToken(raw) {
+  let s = safeDecode(raw || "")
+    .replace(/此文件类型不支持预览[。.]?\s*/gi, "")
+    .replace(/Preview\s+(?:is\s+)?not\s+available\s+for\s+this\s+file\s+type\.?\s*/gi, "")
+    .replace(/No\s+preview\s+available\s+for\s+this\s+file\s+type\.?\s*/gi, "")
+    .trim();
+  s = s.replace(/^(?:下载|Download)\s*/i, "").trim();
+  return s;
+}
+
 export function handleResolve(data) {
-  const rawFile = safeDecode(data.file || "");
-  const rawName = safeDecode(data.name || "");
-  const rawHint = safeDecode(data.hint || "");
+  const rawFile = sanitizeFileToken(data.file || "");
+  const rawName = sanitizeFileToken(data.name || "");
+  const rawHint = sanitizeFileToken(data.hint || "");
   const home = os.homedir();
 
   if (rawFile) {
