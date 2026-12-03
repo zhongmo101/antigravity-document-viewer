@@ -9,7 +9,7 @@ A **zero-native-dependency, pure-JavaScript offline document viewer plugin** for
 - **Zero External Apps Required**: Bundles offline pure-JS rendering engines (`pdfjs-dist` + CJK cmaps, `docx-preview`, `jszip`, `pptx-preview`, `xlsx`, `marked`) under `sidecars/viewer/vendor/`. Runs on Antigravity's built-in Node.js runtime completely offline.
 - **Multi-Format Preview**:
   - **Word (`.docx`)**: Native OOXML rendering with embedded images, tables, headers/footers, zoom, text selection, and live keyword search.
-  - **PDF (`.pdf`)**: HiDPI Canvas rendering via Mozilla PDF.js with continuous/single-page/native modes, thumbnail strip, full-text search, and text extraction.
+  - **PDF (`.pdf`)**: HiDPI Canvas rendering with selectable text layer via Mozilla PDF.js, supporting continuous/single/two-page spread modes, thumbnail strip, full-text search, text extraction, and download.
   - **PowerPoint (`.pptx`)**: Slide-deck & list modes, keyboard `←` / `→` stepping, and slide text search.
   - **Excel & CSV (`.xlsx` / `.xlsm` / `.xls` / `.ods` / `.csv` / `.tsv`)**: Multi-sheet tabs, sticky headers, UTF-8/GB18030 decoding, and row filtering.
   - **Markdown, Text & Images**: Built-in Markdown prose view and image preview.

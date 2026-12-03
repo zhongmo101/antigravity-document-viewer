@@ -526,7 +526,7 @@ async function startServer() {
       );
     }
 
-    app.api("/api/health", () => ({ ok: true, mode: "sidecar", engine: "pure-js", version: "1.0.1", platform: process.platform }), "GET");
+    app.api("/api/health", () => ({ ok: true, mode: "sidecar", engine: "pure-js", version: "1.0.2", platform: process.platform }), "GET");
     app.api("/api/roots", (data) => ({ ok: true, roots: getQuickRoots(data.workspaces || ""), recent: loadRecent() }), "GET");
     app.api("/api/list", (data) => ({
       ok: true,
@@ -564,7 +564,7 @@ async function startServer() {
   const port = parseInt(process.env.PORT || "47891", 10);
   const vendorMap = new Map(vendorRoutes.map((vr) => [vr.urlPath, vr]));
   const apiRoutes = new Map([
-    ["GET /api/health", () => ({ ok: true, mode: "standalone", engine: "pure-js", version: "1.0.1", platform: process.platform })],
+    ["GET /api/health", () => ({ ok: true, mode: "standalone", engine: "pure-js", version: "1.0.2", platform: process.platform })],
     ["GET /api/roots", (data) => ({ ok: true, roots: getQuickRoots(data.workspaces || ""), recent: loadRecent() })],
     ["GET /api/list", (data) => ({
       ok: true,

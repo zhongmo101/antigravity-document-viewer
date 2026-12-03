@@ -369,6 +369,36 @@
       width: 100%;
       height: 100%;
     }
+    .pdf-text-layer {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      line-height: 1;
+      text-size-adjust: none;
+      forced-color-adjust: none;
+      transform-origin: 0 0;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .pdf-text-layer span,
+    .pdf-text-layer br {
+      color: transparent;
+      position: absolute;
+      white-space: pre;
+      cursor: text;
+      transform-origin: 0% 0%;
+    }
+    .pdf-text-layer ::selection {
+      background: rgba(59, 130, 246, 0.35);
+      color: transparent;
+    }
+    .pdf-spread-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: nowrap;
+    }
     .page-label {
       position: absolute;
       top: 6px;
@@ -379,6 +409,7 @@
       padding: 2px 7px;
       border-radius: 999px;
       pointer-events: none;
+      z-index: 3;
     }
 
     /* Word docx-preview wrapper */
@@ -643,9 +674,9 @@
 
       <!-- PDF controls -->
       <div class="docbar-group" id="pdf-controls" style="display:none">
-        <button class="btn" id="btn-pdf-scroll">滚动</button>
-        <button class="btn" id="btn-pdf-single">单页</button>
-        <button class="btn" id="btn-pdf-native">原生PDF</button>
+        <button class="btn" id="btn-pdf-scroll" title="连续垂直滚动">滚动</button>
+        <button class="btn" id="btn-pdf-single" title="单页聚焦阅读">单页</button>
+        <button class="btn" id="btn-pdf-spread" title="双页并排阅读">双页</button>
         <button class="btn icon-only" id="btn-thumbs" title="缩略图栏">▤</button>
         <button class="btn icon-only" id="btn-prev" title="上一页 (←)">◀</button>
         <input class="input page-input" id="page-input" value="1" />
@@ -658,6 +689,7 @@
         <button class="btn" id="btn-search-toggle">搜索</button>
         <button class="btn" id="btn-page-text">文本</button>
         <button class="btn" id="btn-comment">发到对话</button>
+        <button class="btn" id="btn-pdf-download" title="下载 PDF 副本">下载</button>
       </div>
 
       <!-- Word controls -->
@@ -1067,39 +1099,30 @@
 
     /* ===================== PDF (PDF.js Pure JS) ===================== */
     async function renderPdfDocument(buffer) {
-      try {
-        const pdfjsLib = await getPdfJs();
-        const loadingTask = pdfjsLib.getDocument({
-          data: new Uint8Array(buffer),
-          cMapUrl: "/vendor/cmaps/",
-          cMapPacked: true,
-          standardFontDataUrl: "/vendor/standard_fonts/",
-        });
-        state.pdfDoc = await loadingTask.promise;
-        state.pdfPage = 1;
-        state.pdfZoom = 1.0;
-        state.pdfFitWidth = true;
-        state.pdfMode = "scroll";
-        state.pdfThumbs = false;
-        $("pdf-controls").style.display = "flex";
-        await drawPdfStage();
-      } catch (err) {
-        console.warn("[DocumentViewer] PDF.js render failed, falling back to native PDF embed:", err);
-        state.pdfDoc = null;
-        state.pdfMode = "native";
-        const scroll = $("viewer-scroll");
-        scroll.style.padding = "0";
-        scroll.innerHTML = `<iframe class="native-pdf-frame" src="${fileRawUrl(state.doc.path)}"></iframe>`;
-        showToast("已切换至内置原生 PDF 引擎显示");
-      }
+      state.pdfRawBuffer = buffer;
+      const pdfjsLib = await getPdfJs();
+      const loadingTask = pdfjsLib.getDocument({
+        data: new Uint8Array(buffer.slice(0)),
+        cMapUrl: "/vendor/cmaps/",
+        cMapPacked: true,
+        standardFontDataUrl: "/vendor/standard_fonts/",
+      });
+      state.pdfDoc = await loadingTask.promise;
+      state.pdfPage = 1;
+      state.pdfZoom = 1.0;
+      state.pdfFitWidth = true;
+      state.pdfMode = "scroll";
+      state.pdfThumbs = false;
+      $("pdf-controls").style.display = "flex";
+      await drawPdfStage();
     }
 
     function updatePdfToolbar() {
       if (!state.pdfDoc) return;
       $("btn-pdf-scroll").classList.toggle("active", state.pdfMode === "scroll");
       $("btn-pdf-single").classList.toggle("active", state.pdfMode === "single");
-      $("btn-pdf-native").classList.toggle("active", state.pdfMode === "native");
-      $("btn-thumbs").classList.toggle("active", state.pdfThumbs && state.pdfMode !== "native");
+      $("btn-pdf-spread").classList.toggle("active", state.pdfMode === "spread");
+      $("btn-thumbs").classList.toggle("active", state.pdfThumbs);
       $("page-input").value = state.pdfPage;
       $("page-total").textContent = `/ ${state.pdfDoc.numPages}`;
       $("btn-prev").disabled = state.pdfPage <= 1;
@@ -1108,23 +1131,42 @@
       $("btn-zoom-fit").classList.toggle("active", state.pdfFitWidth);
     }
 
-    async function renderPdfCanvas(pageNum, canvas, targetWidth) {
+    async function renderPdfCanvas(pageNum, canvas, targetWidth, textLayerEl = null) {
       const page = await state.pdfDoc.getPage(pageNum);
       const baseVp = page.getViewport({ scale: 1 });
       const scale = targetWidth / baseVp.width;
+      const cssVp = page.getViewport({ scale });
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const vp = page.getViewport({ scale: scale * dpr });
       canvas.width = Math.floor(vp.width);
       canvas.height = Math.floor(vp.height);
-      canvas.style.width = `${Math.floor(targetWidth)}px`;
-      canvas.style.height = `${Math.floor((baseVp.height / baseVp.width) * targetWidth)}px`;
+      canvas.style.width = `${Math.floor(cssVp.width)}px`;
+      canvas.style.height = `${Math.floor(cssVp.height)}px`;
       const ctx = canvas.getContext("2d");
       await page.render({ canvasContext: ctx, viewport: vp }).promise;
+
+      if (textLayerEl) {
+        try {
+          const pdfjsLib = await getPdfJs();
+          if (pdfjsLib?.TextLayer) {
+            textLayerEl.innerHTML = "";
+            textLayerEl.style.setProperty("--scale-factor", String(scale));
+            textLayerEl.style.width = `${Math.floor(cssVp.width)}px`;
+            textLayerEl.style.height = `${Math.floor(cssVp.height)}px`;
+            const tl = new pdfjsLib.TextLayer({
+              textContentSource: page.streamTextContent(),
+              container: textLayerEl,
+              viewport: cssVp,
+            });
+            await tl.render();
+          }
+        } catch {}
+      }
     }
 
     async function renderPdfThumbnails() {
       const strip = $("thumb-strip");
-      if (!state.pdfDoc || !state.pdfThumbs || state.pdfMode === "native") {
+      if (!state.pdfDoc || !state.pdfThumbs) {
         strip.classList.remove("visible");
         strip.innerHTML = "";
         return;
@@ -1137,7 +1179,7 @@
           e.target.dataset.rendered = "1";
           const p = Number(e.target.dataset.page);
           const cv = e.target.querySelector("canvas");
-          renderPdfCanvas(p, cv, 122).catch(() => {});
+          renderPdfCanvas(p, cv, 122, null).catch(() => {});
         }
       }, { root: strip, rootMargin: "200px 0px" });
 
@@ -1160,6 +1202,25 @@
       }
     }
 
+    function buildPdfPageFrame(pageNum, width, height) {
+      const frame = document.createElement("div");
+      frame.className = "page-frame";
+      frame.id = `pdf-page-${pageNum}`;
+      frame.dataset.page = String(pageNum);
+      frame.style.width = width + "px";
+      frame.style.height = height + "px";
+      const cv = document.createElement("canvas");
+      const textDiv = document.createElement("div");
+      textDiv.className = "pdf-text-layer";
+      const lbl = document.createElement("span");
+      lbl.className = "page-label";
+      lbl.textContent = `${pageNum} / ${state.pdfDoc.numPages}`;
+      frame.appendChild(cv);
+      frame.appendChild(textDiv);
+      frame.appendChild(lbl);
+      return { frame, cv, textDiv };
+    }
+
     async function drawPdfStage() {
       if (!state.pdfDoc) return;
       if (state.pageObserver) { state.pageObserver.disconnect(); state.pageObserver = null; }
@@ -1169,17 +1230,37 @@
       renderPdfThumbnails();
 
       const scroll = $("viewer-scroll");
-      if (state.pdfMode === "native") {
-        scroll.style.padding = "0";
-        scroll.innerHTML = `<iframe class="native-pdf-frame" src="${fileRawUrl(state.doc.path)}#page=${state.pdfPage}"></iframe>`;
-        return;
-      }
-
       scroll.style.padding = "16px";
       const firstPage = await state.pdfDoc.getPage(state.pdfPage);
       const vp1 = firstPage.getViewport({ scale: 1 });
       const aspect = vp1.width / vp1.height;
       const availW = Math.max(260, scroll.clientWidth - 40);
+
+      if (state.pdfMode === "spread") {
+        const pairWidth = Math.max(220, Math.floor((availW - 18) / 2));
+        const targetWidth = state.pdfFitWidth
+          ? Math.min(pairWidth, 640)
+          : Math.round(Math.min(pairWidth, 560) * state.pdfZoom);
+        const targetHeight = Math.round(targetWidth / aspect);
+        scroll.innerHTML = "";
+        const row = document.createElement("div");
+        row.className = "pdf-spread-row";
+        const p1 = state.pdfPage;
+        const p2 = state.pdfPage + 1 <= state.pdfDoc.numPages ? state.pdfPage + 1 : null;
+        const left = buildPdfPageFrame(p1, targetWidth, targetHeight);
+        row.appendChild(left.frame);
+        let right = null;
+        if (p2) {
+          right = buildPdfPageFrame(p2, targetWidth, targetHeight);
+          row.appendChild(right.frame);
+        }
+        scroll.appendChild(row);
+        await renderPdfCanvas(p1, left.cv, targetWidth, left.textDiv);
+        if (right && p2) await renderPdfCanvas(p2, right.cv, targetWidth, right.textDiv);
+        highlightPdfThumb();
+        return;
+      }
+
       const targetWidth = state.pdfFitWidth
         ? Math.min(availW, 960)
         : Math.round(Math.min(availW, 820) * state.pdfZoom);
@@ -1187,35 +1268,20 @@
 
       if (state.pdfMode === "single") {
         scroll.innerHTML = "";
-        const frame = document.createElement("div");
-        frame.className = "page-frame";
-        frame.style.width = targetWidth + "px";
-        frame.style.height = targetHeight + "px";
-        const cv = document.createElement("canvas");
-        const lbl = document.createElement("span");
-        lbl.className = "page-label";
-        lbl.textContent = `${state.pdfPage} / ${state.pdfDoc.numPages}`;
-        frame.appendChild(cv);
-        frame.appendChild(lbl);
-        scroll.appendChild(frame);
-        await renderPdfCanvas(state.pdfPage, cv, targetWidth);
+        const item = buildPdfPageFrame(state.pdfPage, targetWidth, targetHeight);
+        scroll.appendChild(item.frame);
+        await renderPdfCanvas(state.pdfPage, item.cv, targetWidth, item.textDiv);
         highlightPdfThumb();
         return;
       }
 
-      // Continuous scroll with IntersectionObserver lazy canvas render
+      // Continuous scroll with IntersectionObserver lazy canvas + text layer render
       scroll.innerHTML = "";
       const frames = [];
       for (let p = 1; p <= state.pdfDoc.numPages; p++) {
-        const frame = document.createElement("div");
-        frame.className = "page-frame";
-        frame.id = `pdf-page-${p}`;
-        frame.dataset.page = String(p);
-        frame.style.width = targetWidth + "px";
-        frame.style.minHeight = targetHeight + "px";
-        frame.innerHTML = `<canvas></canvas><span class="page-label">${p} / ${state.pdfDoc.numPages}</span>`;
-        scroll.appendChild(frame);
-        frames.push(frame);
+        const item = buildPdfPageFrame(p, targetWidth, targetHeight);
+        scroll.appendChild(item.frame);
+        frames.push(item.frame);
       }
 
       state.pageObserver = new IntersectionObserver((entries) => {
@@ -1224,7 +1290,8 @@
           e.target.dataset.rendered = "1";
           const p = Number(e.target.dataset.page);
           const cv = e.target.querySelector("canvas");
-          renderPdfCanvas(p, cv, targetWidth).catch(() => {});
+          const td = e.target.querySelector(".pdf-text-layer");
+          renderPdfCanvas(p, cv, targetWidth, td).catch(() => {});
         }
       }, { root: scroll, rootMargin: "500px 0px" });
 
@@ -1256,7 +1323,7 @@
       if (!state.pdfDoc) return;
       state.pdfPage = Math.max(1, Math.min(state.pdfDoc.numPages, p));
       updatePdfToolbar();
-      if (state.pdfMode === "single" || state.pdfMode === "native") {
+      if (state.pdfMode === "single" || state.pdfMode === "spread") {
         drawPdfStage();
       } else {
         $(`pdf-page-${state.pdfPage}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1715,10 +1782,10 @@
     // PDF controls
     $("btn-pdf-scroll").onclick = () => { state.pdfMode = "scroll"; drawPdfStage(); };
     $("btn-pdf-single").onclick = () => { state.pdfMode = "single"; drawPdfStage(); };
-    $("btn-pdf-native").onclick = () => { state.pdfMode = "native"; drawPdfStage(); };
+    $("btn-pdf-spread").onclick = () => { state.pdfMode = "spread"; drawPdfStage(); };
     $("btn-thumbs").onclick = () => { state.pdfThumbs = !state.pdfThumbs; drawPdfStage(); };
-    $("btn-prev").onclick = () => goToPdfPage(state.pdfPage - 1);
-    $("btn-next").onclick = () => goToPdfPage(state.pdfPage + 1);
+    $("btn-prev").onclick = () => goToPdfPage(state.pdfPage - (state.pdfMode === "spread" ? 2 : 1));
+    $("btn-next").onclick = () => goToPdfPage(state.pdfPage + (state.pdfMode === "spread" ? 2 : 1));
     $("page-input").onchange = () => goToPdfPage(parseInt($("page-input").value, 10) || 1);
     $("btn-zoom-in").onclick = () => { state.pdfFitWidth = false; state.pdfZoom = Math.min(2.5, +(state.pdfZoom + 0.2).toFixed(2)); drawPdfStage(); };
     $("btn-zoom-out").onclick = () => { state.pdfFitWidth = false; state.pdfZoom = Math.max(0.5, +(state.pdfZoom - 0.2).toFixed(2)); drawPdfStage(); };
@@ -1726,6 +1793,15 @@
     $("btn-search-toggle").onclick = toggleSearchBar;
     $("btn-page-text").onclick = () => openTextModal(false);
     $("btn-comment").onclick = () => openTextModal(true);
+    $("btn-pdf-download").onclick = () => {
+      if (!state.pdfRawBuffer || !state.doc) return;
+      const url = URL.createObjectURL(new Blob([state.pdfRawBuffer], { type: "application/pdf" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = state.doc.name || "document.pdf";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    };
 
     // Word controls
     $("btn-word-zoom-in").onclick = () => { state.wordZoom = Math.min(2.0, +(state.wordZoom + 0.15).toFixed(2)); applyWordZoom(); };

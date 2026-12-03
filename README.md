@@ -11,7 +11,7 @@
 - **零本机办公软件依赖**：所有渲染引擎（`pdfjs-dist` + CJK 字体映射、`docx-preview`、`jszip`、`pptx-preview`、`xlsx`、`marked`）均离线打包在 `sidecars/viewer/vendor/` 中，仅依赖 Antigravity 自带 Node.js 运行时，100% 离线工作。
 - **全格式覆盖**：
   - **Word (`.docx`)**：纯前端 OOXML 排版渲染（支持内嵌图片、表格、页眉页脚、分页、缩放、正文自由复制与关键词高亮搜索）。
-  - **PDF (`.pdf`)**：Mozilla PDF.js 高分屏 Canvas 渲染，支持连续滚动 / 单页 / 原生 PDF 切换、缩略图侧栏、全文搜索与文本提取。
+  - **PDF (`.pdf`)**：Mozilla PDF.js 高分屏 Canvas 渲染 + 可选中文本层，支持连续滚动 / 单页 / 双页并排视图、缩略图侧栏、全文搜索、文本提取与一键下载。
   - **PowerPoint (`.pptx`)**：纯前端幻灯片引擎，支持幻灯片单页 / 列表双模式、键盘 `←` / `→` 翻页与幻灯片全文搜索。
   - **Excel / 表格 (`.xlsx` / `.xlsm` / `.xls` / `.ods` / `.csv` / `.tsv`)**：多工作表切换、表头冻结、UTF-8 / GB18030 自动解码与实时行筛选。
   - **Markdown / 文本 / 图片**：内置 GitHub 风格 Markdown 渲染与高清图片预览。
